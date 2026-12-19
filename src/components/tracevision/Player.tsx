@@ -120,11 +120,12 @@ export default function Player({ spec }: { spec: ProblemSpec }) {
           <div id="three"></div>
           <div id="destPill">INTRO</div>
           <div id="stepPill">INTRO</div>
-          <div id="caption">
-            <span id="captionText">{ready ? "Press ▶ to start." : "Loading the 3-D stage…"}</span>
-          </div>
           <div id="fade"></div>
         </div>
+      </div>
+
+      <div id="caption">
+        <span id="captionText">{ready ? "Press ▶ to start." : "Loading the 3-D stage…"}</span>
       </div>
 
       <div className="transport">

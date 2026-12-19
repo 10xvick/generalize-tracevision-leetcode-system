@@ -1,0 +1,315 @@
+{
+  "schema": 1,
+  "problem": {
+    "id": 1,
+    "title": "Two Sum",
+    "difficulty": "Easy",
+    "goal": "Find the indices of the two numbers in the array that add up to the target."
+  },
+  "inputs": [
+    {
+      "name": "nums",
+      "type": "int[]"
+    },
+    {
+      "name": "target",
+      "type": "int"
+    }
+  ],
+  "examples": [
+    {
+      "name": "Big Array (12)",
+      "input": {
+        "nums": [
+          1,
+          4,
+          9,
+          12,
+          15,
+          18,
+          21,
+          25,
+          30,
+          33,
+          2,
+          7
+        ],
+        "target": 9
+      },
+      "expected": [
+        10,
+        11
+      ]
+    },
+    {
+      "name": "Example 2",
+      "input": {
+        "nums": [
+          3,
+          2,
+          4
+        ],
+        "target": 6
+      },
+      "expected": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Example 1",
+      "input": {
+        "nums": [
+          2,
+          7,
+          11,
+          15
+        ],
+        "target": 9
+      },
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Example 3",
+      "input": {
+        "nums": [
+          3,
+          3
+        ],
+        "target": 6
+      },
+      "expected": [
+        0,
+        1
+      ]
+    }
+  ],
+  "vars": [
+    {
+      "name": "i",
+      "init": "0"
+    },
+    {
+      "name": "j",
+      "init": "0"
+    }
+  ],
+  "structures": [
+    {
+      "id": "nums",
+      "kind": "array",
+      "title": "INPUT  nums",
+      "source": "nums",
+      "pointers": [
+        {
+          "label": "i",
+          "expr": "i"
+        },
+        {
+          "label": "j",
+          "expr": "j"
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "label": "START",
+        "ask": "initialize state",
+        "values": "i = ${i} ,  j = ${j}",
+        "result": "ready",
+        "say": {
+          "values": "Ready to find the pair."
+        }
+      },
+      {
+        "id": "step_1",
+        "type": "process",
+        "label": "I = 0",
+        "do": [
+          "i = 0"
+        ],
+        "ask": "i = 0",
+        "values": "i = 0",
+        "result": "i = ${i}",
+        "say": {
+          "values": "Lock in the first number."
+        }
+      },
+      {
+        "id": "loop_2",
+        "type": "decision",
+        "label": "I < NUMS.LENGTH?",
+        "test": "i < nums.length",
+        "ask": "is i < nums.length ?",
+        "values": "is ${i} < ${nums.length} ?",
+        "result": "${ans}"
+      },
+      {
+        "id": "step_3",
+        "type": "process",
+        "label": "J = I + 1",
+        "do": [
+          "j = i + 1"
+        ],
+        "ask": "j = i + 1",
+        "values": "j = ${old.i} + 1",
+        "result": "j = ${j}"
+      },
+      {
+        "id": "loop_4",
+        "type": "decision",
+        "label": "J < NUMS.LENGTH?",
+        "test": "j < nums.length",
+        "ask": "is j < nums.length ?",
+        "values": "is ${j} < ${nums.length} ?",
+        "result": "${ans}"
+      },
+      {
+        "id": "if_5",
+        "type": "decision",
+        "label": "CHECK?",
+        "test": "nums[i] + nums[j] == target",
+        "ask": "is nums[i] + nums[j] == target ?",
+        "values": "is ${nums[i]} + ${nums[j]} == ${target} ?",
+        "result": "${ans}",
+        "focus": [
+          {
+            "on": "nums",
+            "at": "[i, j]",
+            "tone": "focus"
+          }
+        ],
+        "say": {
+          "values": "Check the combo."
+        }
+      },
+      {
+        "id": "end_6",
+        "type": "end",
+        "label": "RETURN",
+        "ret": "[i, j]",
+        "ask": "return [i, j]",
+        "values": "[i, j] = ${[i, j]}",
+        "result": "answer = ${[i, j]}",
+        "say": {
+          "values": "Perfect match found! We are done here."
+        }
+      },
+      {
+        "id": "inc_7",
+        "type": "process",
+        "label": "J++",
+        "do": [
+          "j++"
+        ],
+        "ask": "j++",
+        "values": "j = ${old.j} + 1",
+        "result": "j = ${j}"
+      },
+      {
+        "id": "inc_8",
+        "type": "process",
+        "label": "I++",
+        "do": [
+          "i++"
+        ],
+        "ask": "i++",
+        "values": "i = ${old.i} + 1",
+        "result": "i = ${i}"
+      },
+      {
+        "id": "end_9",
+        "type": "end",
+        "label": "RETURN",
+        "ret": "[]",
+        "ask": "return []",
+        "values": "[] = ${[]}",
+        "result": "answer = ${[]}",
+        "say": {
+          "values": "No pair exists. We return an empty hand."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "step_1",
+        "to": "loop_2"
+      },
+      {
+        "from": "step_3",
+        "to": "loop_4"
+      },
+      {
+        "from": "if_5",
+        "to": "end_6",
+        "label": "YES"
+      },
+      {
+        "from": "loop_4",
+        "to": "if_5",
+        "label": "YES"
+      },
+      {
+        "from": "if_5",
+        "to": "inc_7",
+        "label": "NO"
+      },
+      {
+        "from": "inc_7",
+        "to": "loop_4"
+      },
+      {
+        "from": "loop_2",
+        "to": "step_3",
+        "label": "YES"
+      },
+      {
+        "from": "loop_4",
+        "to": "inc_8",
+        "label": "NO"
+      },
+      {
+        "from": "inc_8",
+        "to": "loop_2"
+      },
+      {
+        "from": "loop_2",
+        "to": "end_9",
+        "label": "NO"
+      },
+      {
+        "from": "start",
+        "to": "step_1"
+      }
+    ]
+  },
+  "table": {
+    "iterationNode": "step_3",
+    "recordAt": "step_3",
+    "columns": [
+      {
+        "h": "i",
+        "expr": "i",
+        "w": 140
+      },
+      {
+        "h": "j",
+        "expr": "j",
+        "w": 140
+      }
+    ]
+  },
+  "answer": {
+    "caption": "Two Sum"
+  },
+  "limits": {
+    "maxSteps": 5000
+  }
+}

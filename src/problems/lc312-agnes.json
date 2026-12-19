@@ -4,7 +4,7 @@
     "id": 312,
     "title": "Burst Balloons (AST Compiled)",
     "difficulty": "Hard",
-    "goal": "Calculate the maximum number of points you can get by strategically bursting all balloons, where the points from bursting a balloon at index i are the product of its value and the values of its nearest unburst neighbors on the left and right."
+    "goal": "Given an array of integers representing balloons, determine the maximum number of coins you can get by bursting all balloons in an optimal order."
   },
   "inputs": [
     {
@@ -51,12 +51,16 @@
       "init": "nums.length"
     },
     {
-      "name": "arr",
+      "name": "a",
       "init": "newArray(n + 2, 0)"
     },
     {
+      "name": "size",
+      "init": "n + 2"
+    },
+    {
       "name": "dp",
-      "init": "newArray(n + 2, 0)"
+      "init": "newGrid(size, size, 0)"
     },
     {
       "name": "i",
@@ -73,18 +77,14 @@
     {
       "name": "k",
       "init": "0"
-    },
-    {
-      "name": "points",
-      "init": "0"
     }
   ],
   "structures": [
     {
-      "id": "arr",
+      "id": "a",
       "kind": "array",
-      "title": "ARRAY  arr",
-      "source": "arr",
+      "title": "ARRAY  a",
+      "source": "a",
       "pointers": [
         {
           "label": "i",
@@ -102,21 +102,14 @@
     },
     {
       "id": "dp",
-      "kind": "array",
-      "title": "ARRAY  dp",
+      "kind": "grid",
+      "title": "GRID  dp",
       "source": "dp",
-      "pointers": [
+      "cursors": [
         {
-          "label": "i",
-          "expr": "i"
-        },
-        {
-          "label": "j",
-          "expr": "j"
-        },
-        {
-          "label": "k",
-          "expr": "k"
+          "label": "cell",
+          "row": "i",
+          "col": "j"
         }
       ]
     }
@@ -128,26 +121,25 @@
         "type": "start",
         "label": "START",
         "ask": "initialize state",
-        "values": "n = ${n} ,  arr = ${arr} ,  dp = ${dp}",
+        "values": "n = ${n} ,  a = ${a} ,  size = ${size}",
         "result": "ready",
         "say": {
-          "values": "We are about to solve the Burst Balloons problem. The goal is to maximize the points by strategically bursting all balloons in an array. The points earned from bursting a balloon are determined by its value multiplied by the values of its nearest unburst neighbors on the left and right."
+          "values": "We start with an array of balloons. To make the boundary conditions uniform for the dynamic programming approach, we wrap the original array with a value of 1 on both ends."
         }
       },
       {
         "id": "step_1",
         "type": "process",
-        "label": "ARR = 1",
+        "label": "A = 1",
         "do": [
-          "arr[0] = 1",
-          "arr[n + 1] = 1"
+          "a[0] = 1",
+          "a[n + 1] = 1"
         ],
-        "ask": "arr[0] = 1 ,  arr[n + 1] = 1",
-        "values": "arr[0], arr[n + 1]",
-        "result": "arr[0] = ${arr[0]}",
+        "ask": "a[0] = 1 ,  a[n + 1] = 1",
+        "values": "a[0], a[n + 1]",
+        "result": "a[0] = ${a[0]}",
         "say": {
-          "values": "First, we set up the boundaries for our calculation. We add virtual balloons with a value of 1 at both ends of the array. This simplifies the logic because it ensures that the leftmost and rightmost real balloons always have a defined boundary value to multiply against, avoiding null pointer or out-of-bounds errors when calculating points for the edges.",
-          "verdict": "Boundary initialization"
+          "values": "First, we prepare the workspace. We add a 1 to the beginning and end of our balloon array. This ensures that when we burst outer balloons, we can correctly calculate the coins gained from the boundaries without special-case handling."
         }
       },
       {
@@ -173,16 +165,15 @@
       {
         "id": "step_4",
         "type": "process",
-        "label": "ARR = NUMS",
+        "label": "A = NUMS",
         "do": [
-          "arr[i + 1] = nums[i]"
+          "a[i + 1] = nums[i]"
         ],
-        "ask": "arr[i + 1] = nums[i]",
-        "values": "arr[i + 1] = nums[i]",
-        "result": "arr[i + 1] = ${arr[i + 1]}",
+        "ask": "a[i + 1] = nums[i]",
+        "values": "a[i + 1] = nums[i]",
+        "result": "a[i + 1] = ${a[i + 1]}",
         "say": {
-          "values": "Now, we shift the original balloon values into the array we just prepared. This aligns the actual data with our new boundary structure, allowing us to process the balloons using the dynamic programming table.",
-          "verdict": "Data alignment"
+          "values": "We copy the original balloon values into our prepared array, placing them between the two 1s we just added. Now our array is ready for analysis."
         }
       },
       {
@@ -205,15 +196,18 @@
         ],
         "ask": "i = 0",
         "values": "i = 0",
-        "result": "i = ${i}"
+        "result": "i = ${i}",
+        "say": {
+          "values": "Next, we initialize our dynamic programming table. We create a 2D array where each cell will eventually hold the maximum coins we can earn from a specific sub-range of balloons."
+        }
       },
       {
         "id": "loop_7",
         "type": "decision",
-        "label": "I < N + 2?",
-        "test": "i < n + 2",
-        "ask": "is i < n + 2 ?",
-        "values": "i < n + 2",
+        "label": "I < SIZE?",
+        "test": "i < size",
+        "ask": "is i < size ?",
+        "values": "i < size",
         "result": "${ans}"
       },
       {
@@ -221,15 +215,11 @@
         "type": "process",
         "label": "UPDATE",
         "do": [
-          "dp[i] = newArray(n + 2, 0)"
+          "dp[i] = newArray(size, 0)"
         ],
-        "ask": "dp[i] = newArray(n + 2, 0)",
-        "values": "dp[i] = newArray(n + 2, 0)",
-        "result": "dp[i] = ${dp[i]}",
-        "say": {
-          "values": "We start by initializing our dynamic programming table. For each possible interval length, we begin by setting up a row where we will store the maximum points obtainable from bursting balloons within a specific sub-range. Initially, we assume zero points are gained for any interval where no balloons are left to burst.",
-          "verdict": "DP initialization"
-        }
+        "ask": "dp[i] = newArray(size, 0)",
+        "values": "dp[i] = newArray(size, 0)",
+        "result": "dp[i] = ${dp[i]}"
       },
       {
         "id": "inc_9",
@@ -251,15 +241,18 @@
         ],
         "ask": "len_v = 2",
         "values": "len_v = 2",
-        "result": "len_v = ${len_v}"
+        "result": "len_v = ${len_v}",
+        "say": {
+          "values": "We begin filling the DP table by considering sub-problems of increasing length. We start with the smallest possible range, a length of 2, and work our way up to the entire array."
+        }
       },
       {
         "id": "loop_11",
         "type": "decision",
-        "label": "LEN_V <= N + 1?",
-        "test": "len_v <= n + 1",
-        "ask": "is len_v <= n + 1 ?",
-        "values": "len_v <= n + 1",
+        "label": "LEN_V < SIZE?",
+        "test": "len_v < size",
+        "ask": "is len_v < size ?",
+        "values": "len_v < size",
         "result": "${ans}"
       },
       {
@@ -273,17 +266,16 @@
         "values": "i = 0",
         "result": "i = ${i}",
         "say": {
-          "values": "For each sub-interval defined by a start index 'i' and a current length, we determine the end index 'j'. This defines the specific slice of the array we are currently analyzing to find the optimal burst sequence within it.",
-          "verdict": "Interval definition"
+          "values": "For a fixed sub-problem length, we slide a window across the array. We consider every starting position 'i' that allows a valid sub-range of this length."
         }
       },
       {
         "id": "loop_13",
         "type": "decision",
-        "label": "LOOP?",
-        "test": "i + len_v <= n + 1",
-        "ask": "is i + len_v <= n + 1 ?",
-        "values": "i + len_v <= n + 1",
+        "label": "I + LEN_V < SIZE?",
+        "test": "i + len_v < size",
+        "ask": "is i + len_v < size ?",
+        "values": "i + len_v < size",
         "result": "${ans}"
       },
       {
@@ -295,7 +287,10 @@
         ],
         "ask": "j = i + len_v",
         "values": "j = i + len_v",
-        "result": "j = ${j}"
+        "result": "j = ${j}",
+        "say": {
+          "values": "We calculate the ending position 'j' of our current sub-range based on the starting position 'i' and the fixed length."
+        }
       },
       {
         "id": "step_15",
@@ -306,7 +301,10 @@
         ],
         "ask": "k = i + 1",
         "values": "k = i + 1",
-        "result": "k = ${k}"
+        "result": "k = ${k}",
+        "say": {
+          "values": "We prepare to test all possible candidates for the last balloon to burst within this sub-range. The candidate 'k' will be any balloon strictly between 'i' and 'j'."
+        }
       },
       {
         "id": "loop_16",
@@ -322,42 +320,17 @@
         "type": "process",
         "label": "UPDATE",
         "do": [
-          "points = dp[i][k] + arr[i] * arr[k] * arr[j] + dp[k][j]"
+          "dp[i][j] = max(dp[i][j], dp[i][k] + dp[k][j] + a[i] * a[k] * a[j])"
         ],
-        "ask": "points = dp[i][k] + arr[i] * arr[k] * arr[j] + dp[k][j]",
-        "values": "points = dp[i][k] + arr[i] * arr[k] * arr[j] + dp[k][j]",
-        "result": "points = ${points}",
-        "say": {
-          "values": "Here is the core intuition: we guess which balloon 'k' was the *last* one to be burst within the interval [i, j]. If 'k' is the last to burst, then all balloons between i and k, and between k and j, must have already been burst. Therefore, the points from bursting 'k' will be the product of its value and the values at the current boundaries (i and j), plus the maximum points we already calculated for the left and right sub-intervals.",
-          "verdict": "State transition"
-        }
-      },
-      {
-        "id": "if_18",
-        "type": "decision",
-        "label": "POINTS > DP[I][J]?",
-        "test": "points > dp[i][j]",
-        "ask": "is points > dp[i][j] ?",
-        "values": "points > dp[i][j]",
-        "result": "${ans}"
-      },
-      {
-        "id": "step_19",
-        "type": "process",
-        "label": "DP = POINTS",
-        "do": [
-          "dp[i][j] = points"
-        ],
-        "ask": "dp[i][j] = points",
-        "values": "dp[i][j] = points",
+        "ask": "dp[i][j] = max(dp[i][j], dp[i][k] + dp[k][j] + a[i] * a[k] * a[j])",
+        "values": "dp[i][j] = max(dp[i][j], dp[i][k] + dp[k][j] + a[i] * a[k] * a[j])",
         "result": "dp[i][j] = ${dp[i][j]}",
         "say": {
-          "values": "We compare the points calculated for this specific 'k' choice against our current best record for the interval [i, j]. If guessing 'k' as the last burst yields more points than any previous guess, we update our table with this new higher value.",
-          "verdict": "Optimization"
+          "values": "Here is the core logic. We assume 'k' is the last balloon remaining in this segment when we finally burst it. The coins earned are the sum of the optimal coins from the left side (i to k), the optimal coins from the right side (k to j), plus the immediate reward from bursting 'k' against its current neighbors 'i' and 'j'. We keep the maximum of all such candidates."
         }
       },
       {
-        "id": "inc_20",
+        "id": "inc_18",
         "type": "process",
         "label": "K++",
         "do": [
@@ -368,7 +341,7 @@
         "result": "k = ${k}"
       },
       {
-        "id": "inc_21",
+        "id": "inc_19",
         "type": "process",
         "label": "I++",
         "do": [
@@ -379,7 +352,7 @@
         "result": "i = ${i}"
       },
       {
-        "id": "inc_22",
+        "id": "inc_20",
         "type": "process",
         "label": "LEN_V++",
         "do": [
@@ -390,16 +363,15 @@
         "result": "len_v = ${len_v}"
       },
       {
-        "id": "end_23",
+        "id": "end_21",
         "type": "end",
         "label": "RETURN",
-        "ret": "dp[0][n + 1]",
-        "ask": "return dp[0][n + 1]",
-        "values": "dp[0][n + 1] = ${dp[0][n + 1]}",
-        "result": "answer = ${dp[0][n + 1]}",
+        "ret": "dp[0][size - 1]",
+        "ask": "return dp[0][size - 1]",
+        "values": "dp[0][size - 1] = ${dp[0][size - 1]}",
+        "result": "answer = ${dp[0][size - 1]}",
         "say": {
-          "values": "Finally, we return the value stored in dp[0][n+1]. This represents the maximum points we can get when considering the entire array of balloons, bounded by our virtual 1s at the edges. This is the optimal solution to the problem.",
-          "verdict": "Final Answer"
+          "values": "After evaluating all sub-ranges and all possible last-balloon candidates, the answer for the entire problem is stored in the cell representing the full range from the first to the last wrapped position. We return this value."
         }
       }
     ],
@@ -469,30 +441,16 @@
         "to": "loop_16"
       },
       {
-        "from": "step_17",
-        "to": "if_18"
-      },
-      {
-        "from": "if_18",
-        "to": "step_19",
-        "label": "YES"
-      },
-      {
         "from": "loop_16",
         "to": "step_17",
         "label": "YES"
       },
       {
-        "from": "step_19",
-        "to": "inc_20"
+        "from": "step_17",
+        "to": "inc_18"
       },
       {
-        "from": "if_18",
-        "to": "inc_20",
-        "label": "NO"
-      },
-      {
-        "from": "inc_20",
+        "from": "inc_18",
         "to": "loop_16"
       },
       {
@@ -502,11 +460,11 @@
       },
       {
         "from": "loop_16",
-        "to": "inc_21",
+        "to": "inc_19",
         "label": "NO"
       },
       {
-        "from": "inc_21",
+        "from": "inc_19",
         "to": "loop_13"
       },
       {
@@ -516,16 +474,16 @@
       },
       {
         "from": "loop_13",
-        "to": "inc_22",
+        "to": "inc_20",
         "label": "NO"
       },
       {
-        "from": "inc_22",
+        "from": "inc_20",
         "to": "loop_11"
       },
       {
         "from": "loop_11",
-        "to": "end_23",
+        "to": "end_21",
         "label": "NO"
       },
       {
@@ -535,12 +493,17 @@
     ]
   },
   "table": {
-    "iterationNode": "step_19",
-    "recordAt": "step_19",
+    "iterationNode": "step_17",
+    "recordAt": "step_17",
     "columns": [
       {
         "h": "n",
         "expr": "n",
+        "w": 140
+      },
+      {
+        "h": "size",
+        "expr": "size",
         "w": 140
       },
       {
@@ -551,11 +514,6 @@
       {
         "h": "len_v",
         "expr": "len_v",
-        "w": 140
-      },
-      {
-        "h": "j",
-        "expr": "j",
         "w": 140
       }
     ]

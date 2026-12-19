@@ -29,7 +29,7 @@ export function initTraceVision() {
   const smooth = (t) => t * t * (3 - 2 * t);
   const REF = 1440,
     MIN_APP = 32,
-    CAP_FRAC = 0.15,
+    CAP_FRAC = 0,
     GAP = 340,
     GAPB = 170;
   const FF = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
@@ -806,9 +806,9 @@ export function initTraceVision() {
   }
   let flowFits = true;
   function flowReturnFrame() {
-    const vw = Math.max(FL.W * 1.03, FL.H / (1 - CAP_FRAC), REF);
+    const vw = Math.max(FL.W * 1.03, FL.H * 1.03, REF);
     flowFits = true;
-    return { x: flowP.x, y: flowP.y - (CAP_FRAC * vw) / 2, vw };
+    return { x: flowP.x, y: flowP.y, vw };
   }
 
   /* ================= WORLD B placement (mounted on the active block) ================= */
@@ -866,16 +866,6 @@ export function initTraceVision() {
       x.stroke();
       x.textBaseline = "middle";
       x.textAlign = "left";
-      x.font = F(800, 44);
-      x.fillStyle = "#a5b4fc";
-      x.fillText("INSIDE BLOCK", -W / 2 + 70, -H / 2 + 82);
-      const nNum = FLOW_NODES.findIndex((n) => n.id === st.node) + 1;
-      x.font = F(900, 66);
-      x.fillStyle = "#fff";
-      x.fillText(`${nNum} · ${st.title}`, -W / 2 + 70, -H / 2 + 152);
-      x.font = F(800, 40);
-      x.fillStyle = "#93a3c8";
-      x.fillText("VALUES BEFORE THIS BLOCK", -W / 2 + 70, -H / 2 + 250);
       const chips = stripChips(st),
         CS = 44,
         maxW = W - 140;
@@ -890,7 +880,7 @@ export function initTraceVision() {
         rowsC[rowsC.length - 1].push(Object.assign({ w }, c));
         rw += w + 18;
       });
-      let yy = -H / 2 + 330;
+      let yy = -H / 2 + 100;
       rowsC.forEach((r) => {
         let cx = -W / 2 + 70;
         r.forEach((c) => {
@@ -917,14 +907,15 @@ export function initTraceVision() {
       x.moveTo(-W / 2 + 70, divY);
       x.lineTo(W / 2 - 70, divY);
       x.stroke();
-      const specs = [
-        { t: ev.symbolic, f: 80, c: "#ffffff", tag: "ask" },
-        { t: ev.substituted, f: 76, c: "#67e8f9", tag: "values" },
-        { t: ev.result, f: 96, c: "#fde68a", tag: "answer", pill: true },
-      ];
+      const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+      const specs = [{ t: ev.symbolic, f: 80, c: "#ffffff", tag: "ask" }];
+      if (norm(ev.substituted) && norm(ev.substituted) !== norm(ev.symbolic))
+        specs.push({ t: ev.substituted, f: 76, c: "#67e8f9", tag: "values" });
+      if (norm(ev.result) && norm(ev.result) !== norm(ev.substituted) && norm(ev.result) !== norm(ev.symbolic))
+        specs.push({ t: ev.result, f: 96, c: "#fde68a", tag: "answer", pill: true });
       const areaTop = divY + 50,
         areaBot = H / 2 - 230,
-        maxLW = W - 330;
+        maxLW = W - 160;
       let scale = 1,
         lay;
       for (let it = 0; it < 8; it++) {
@@ -952,18 +943,7 @@ export function initTraceVision() {
         x.save();
         x.globalAlpha = t;
         x.translate(0, (1 - t) * 26);
-        x.beginPath();
-        x.arc(-W / 2 + 110, cyL, 38, 0, 7);
-        x.fillStyle = "#3730a3";
-        x.fill();
-        x.fillStyle = "#e0e7ff";
-        x.font = F(900, 46);
-        x.textAlign = "center";
-        x.fillText(String(li + 1), -W / 2 + 110, cyL + 3);
-        x.font = F(800, 34);
-        x.fillStyle = "#a5b4fc";
-        x.fillText(l.s.tag, -W / 2 + 110, cyL + 70);
-        const cxT = 50;
+        const cxT = 0;
         x.font = F(850, l.f);
         if (l.s.pill) {
           const tw = Math.max(...l.lines.map((s) => x.measureText(s).width));
@@ -2455,13 +2435,17 @@ export function initTraceVision() {
         if (hasTrigger)
           b.enter(() => {
             if (tok !== playToken) return;
-            needTrigger = false;
-            chk();
+            const finishTrigger = () => {
+              needTrigger = false;
+              chk();
+            };
+            if (!b.say && b.dwell) later(finishTrigger, b.dwell / speed);
+            else finishTrigger();
           });
         else b.enter();
       }
       if (needMin) {
-        const minMs = typeof b.min === "function" ? b.min() : b.min || 0;
+        const minMs = typeof b.min === "function" ? b.min() : b.min || 550;
         later(() => {
           needMin = false;
           chk();
@@ -2624,6 +2608,15 @@ export function initTraceVision() {
   function microBeats(idx) {
     const st = steps[idx];
     const inB = !!structP[st.destination];
+    const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+    const ev = st.evaluate;
+    const hasValues = !!norm(ev.substituted) && norm(ev.substituted) !== norm(ev.symbolic);
+    const hasResult = !!norm(ev.result) && norm(ev.result) !== norm(ev.substituted) && norm(ev.result) !== norm(ev.symbolic);
+    const dataChanged =
+      !inB ||
+      (st.marks && st.marks.length > 0) ||
+      !!st.say.data ||
+      JSON.stringify(viewsBefore(st)[st.destination]) !== JSON.stringify(st.views[st.destination]);
     const beats = [
       {
         enter: (done) => {
@@ -2647,22 +2640,33 @@ export function initTraceVision() {
             done();
           });
         },
-        say: "",
-      },
-      { enter: () => revealLine(1), say: st.say.values },
-      { enter: () => revealLine(2), say: st.say.verdict },
-      {
-        enter: (done) => goData(st, done),
-        say: st.say.data,
+        say: !hasValues && st.say.values ? st.say.values : "",
+        dwell: 380,
       },
     ];
-    if (inB)
+    let li = 1;
+    if (hasValues) {
+      const idxL = li++;
+      beats.push({ enter: () => revealLine(idxL), say: st.say.values, min: 600 });
+    }
+    if (hasResult) {
+      const idxL = li++;
+      beats.push({ enter: () => revealLine(idxL), say: st.say.verdict, min: 600 });
+    }
+    if (dataChanged) {
       beats.push({
-        enter: (done) => {
-          setDest(`INSIDE · ${st.title}`);
-          flyTo(toGlobal(insideFrame()), 900, done);
-        },
+        enter: (done) => goData(st, done),
+        say: st.say.data,
+        dwell: 750,
       });
+      if (inB)
+        beats.push({
+          enter: (done) => {
+            setDest(`INSIDE · ${st.title}`);
+            flyTo(toGlobal(insideFrame()), 900, done);
+          },
+        });
+    }
     return beats;
   }
   const speakVal = (v) => {

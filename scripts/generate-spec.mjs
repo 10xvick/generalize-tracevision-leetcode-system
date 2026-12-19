@@ -60,7 +60,7 @@ export async function generateSpecStaged(problemPrompt, outFile) {
     { role: "system", content: sys },
     {
       role: "user",
-      content: `Extract problem metadata and >= 3 examples for: ${problemPrompt}\nReturn ONLY JSON:\n{\n  "problem": { "id": <number>, "title": "<str>", "difficulty": "Easy"|"Medium"|"Hard", "goal": "<1 sentence>" },\n  "inputs": [{ "name": "<arg>", "type": "int[]"|"string"|... }],\n  "examples": [{ "name": "Example 1", "input": {...}, "expected": ... }, ...]\n}`,
+      content: `Extract problem metadata and >= 3 examples for: ${problemPrompt}\nMake Example 1 a non-trivial case that exercises loops, branches, and edge cases (avoid trivial immediate-return cases as Example 1).\nReturn ONLY JSON:\n{\n  "problem": { "id": <number>, "title": "<str>", "difficulty": "Easy"|"Medium"|"Hard", "goal": "<1 sentence>" },\n  "inputs": [{ "name": "<arg>", "type": "int[]"|"string"|... }],\n  "examples": [{ "name": "Example 1", "input": {...}, "expected": ... }, ...]\n}`,
     },
   ]);
 
@@ -98,7 +98,27 @@ export async function generateSpecStaged(problemPrompt, outFile) {
 
   // STAGE 2: 100% deterministic AST -> ProblemSpec compiler (zero AI!)
   console.log("[Stage 2/3] Compiling JS AST -> ProblemSpec deterministically...");
+  const { runTrace } = await loadEngine();
   const spec = compileJsToSpec(s1);
+  // Put the example that covers the most unique nodes + edges first as examples[0]
+  if (spec.examples.length > 1) {
+    const scored = spec.examples.map((ex, idx) => {
+      try {
+        const tr = runTrace(spec, ex.input);
+        const cov = new Set();
+        tr.steps.forEach((st) => {
+          cov.add(st.node);
+          if (st.prev) cov.add(`${st.prev}>${st.node}`);
+        });
+        return { ex, idx, cov: cov.size, steps: tr.steps.length };
+      } catch {
+        return { ex, idx, cov: -1, steps: 0 };
+      }
+    });
+    scored.sort((a, b) => b.cov - a.cov || a.steps - b.steps);
+    spec.examples = scored.map((s) => s.ex);
+    console.log(`  Best coverage example: #${scored[0].idx + 1} (${scored[0].cov} unique nodes+edges, ${scored[0].steps} steps)`);
+  }
   const v = validateSpec(spec);
   if (!v.ok) {
     console.error("Compiler validation errors:", v.errors, v.runs);

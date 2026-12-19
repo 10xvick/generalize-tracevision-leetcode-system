@@ -94,9 +94,39 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
     type: "start",
     label: "START",
     ask: "initialize state",
-    values: vars.slice(0, 3).map((v) => `${v.name} = \${${v.name}}`).join(" ,  ") || "ready",
+    values: vars.map((v) => `${v.name} = \${${v.name}}`).join(" ,  ") || "ready",
     result: "ready",
   });
+
+  function substExpr(expr, useOld = false) {
+    return expr
+      .split(/(\s*(?:<=|>=|==|!=|&&|\|\||[<>+\-*/%])\s*)/)
+      .map((part) => {
+        const t = part.trim();
+        if (!t || /^(<=|>=|==|!=|&&|\|\||[<>+\-*/%])$/.test(t)) return part;
+        if (/^(?:\d+(?:\.\d+)?|true|false|null|INF|".*"|'.*')$/.test(t)) return t;
+        const inner = useOld ? t.replace(/\b([A-Za-z_]\w*)\b(?!\s*\()/g, (m) => (varSet.has(m) ? `old.${m}` : m)) : t;
+        return `\${${inner}}`;
+      })
+      .join("");
+  }
+  function substAssign(stmt) {
+    if (/^[A-Za-z_]\w*\+\+$/.test(stmt)) {
+      const v = stmt.slice(0, -2);
+      return `${v} = \${old.${v}} + 1`;
+    }
+    if (/^[A-Za-z_]\w*--$/.test(stmt)) {
+      const v = stmt.slice(0, -2);
+      return `${v} = \${old.${v}} - 1`;
+    }
+    const eq = stmt.indexOf("=");
+    if (eq > 0 && stmt[eq - 1] !== "!" && stmt[eq + 1] !== "=") {
+      const lhs = stmt.slice(0, eq).trim();
+      const rhs = stmt.slice(eq + 1).trim();
+      return `${lhs} = ${substExpr(rhs, true)}`;
+    }
+    return stmt;
+  }
 
   function mkLabel(raw, fallback) {
     const clean = raw.replace(/\s+/g, " ").trim().toUpperCase();
@@ -129,19 +159,15 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
       const id = uid("step");
       const first = pendingDo[0];
       const targetVar = first.match(/^([A-Za-z_]\w*(?:\[[^\]]+\])*)/)?.[1] || "step";
-      const valExpr = pendingDo.length === 1
-        ? pendingDo[0]
-        : pendingDo.map((d) => d.split("=")[0].trim()).join(", ");
-      const resExpr = targetVar.includes("[")
-        ? `${targetVar} = \${${targetVar}}`
-        : `${targetVar} = \${${targetVar}}`;
+      const valExpr = pendingDo.map(substAssign).join(" ,  ");
+      const resExpr = `${targetVar} = \${${targetVar}}`;
       nodes.push({
         id,
         type: "process",
         label: mkLabel(pendingDo[0].replace(/\[[^\]]+\]/g, ""), "UPDATE"),
         do: pendingDo,
         ask: pendingDo.join(" ,  "),
-        values: pendingDo.length === 1 ? first : valExpr,
+        values: valExpr,
         result: resExpr,
       });
       if (!entry) entry = id;
@@ -191,7 +217,7 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
           label: mkLabel(cond + "?", "CHECK?"),
           test: cond,
           ask: `is ${cond} ?`,
-          values: cond,
+          values: `is ${substExpr(cond)} ?`,
           result: "${ans}",
         });
         if (!entry) entry = decId;
@@ -244,7 +270,7 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
           label: mkLabel(cond + "?", "LOOP?"),
           test: cond,
           ask: `is ${cond} ?`,
-          values: cond,
+          values: `is ${substExpr(cond)} ?`,
           result: "${ans}",
         });
         if (!entry) entry = decId;
@@ -263,7 +289,7 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
             label: mkLabel(incTxt, "NEXT"),
             do: [incTxt],
             ask: incTxt,
-            values: incTxt,
+            values: substAssign(incTxt),
             result: `${incTxt.replace(/\+\+|--/, "")} = \${${incTxt.replace(/\+\+|--/, "").trim()}}`,
           });
           if (bodyOnly.entry) {
@@ -292,6 +318,14 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
 
   const bodySub = compileBlock([...fn.body.statements]);
   if (bodySub.entry) edges.push({ from: startId, to: bodySub.entry });
+
+  // Upgrade 1D-initialized arrays that are 2D-indexed (`dp[i][j]`) to `newGrid(size, size, 0)` so grid panels work from step 0
+  for (const v of vars) {
+    const m = v.init.match(/^newArray\(([^,]+),\s*0\)$/);
+    if (m && new RegExp(`\\b${v.name}\\s*\\[[^\\]]+\\]\\s*\\[`).test(code)) {
+      v.init = `newGrid(${m[1].trim()}, ${m[1].trim()}, 0)`;
+    }
+  }
 
   // Infer structures automatically from vars + inputs
   const structures = [];
@@ -324,6 +358,25 @@ export function compileJsToSpec({ problem, inputs, examples, code, tableHint }) 
         pointers: ptrCandidates.slice(0, 3).map((p) => ({ label: p, expr: p })),
       });
     }
+  }
+
+  // Attach automatic focus marks on nodes that index an array or grid structure
+  const structById = new Map(structures.map((s) => [s.id, s]));
+  for (const n of nodes) {
+    const exprText = [n.test, ...(n.do || [])].filter(Boolean).join(" ");
+    if (!exprText) continue;
+    const focus = [];
+    for (const [id, st] of structById) {
+      if (st.kind === "grid") {
+        const gm = [...exprText.matchAll(new RegExp(`\\b${id}\\s*\\[([^\\]]+)\\]\\s*\\[([^\\]]+)\\]`, "g"))];
+        gm.slice(0, 3).forEach((m) => focus.push({ on: id, row: m[1].trim(), col: m[2].trim(), tone: "focus" }));
+      } else if (st.kind === "array") {
+        const am = [...exprText.matchAll(new RegExp(`\\b${id}\\s*\\[([^\\]]+)\\]`, "g"))].map((m) => m[1].trim());
+        if (am.length === 1) focus.push({ on: id, at: am[0], tone: "focus" });
+        else if (am.length > 1) focus.push({ on: id, at: `[${[...new Set(am)].join(", ")}]`, tone: "focus" });
+      }
+    }
+    if (focus.length) n.focus = focus;
   }
 
   // Pick a clean iteration table node (first non-increment process node inside a loop)

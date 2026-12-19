@@ -253,7 +253,7 @@ export function runTrace(spec: ProblemSpec, rawInput: Record<string, unknown>, o
     ctx = `var ${v.name}`;
     scope[v.name] = evalExpr(v.init, envOf());
   }
-  const visible = spec.vars.filter((v) => !v.hidden).map((v) => v.name);
+  const visible = [...new Set([...spec.inputs.map((i) => i.name), ...spec.vars.filter((v) => !v.hidden).map((v) => v.name)])];
   const nodes = new Map(spec.flow.nodes.map((n) => [n.id, n]));
   const edgeInfo = classifyEdges(spec);
   const outEdges = (id: string) => spec.flow.edges.map((e, i) => ({ e, info: edgeInfo[i] })).filter((x) => x.e.from === id);
